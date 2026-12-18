@@ -169,17 +169,24 @@ function render(){
   $('more').textContent=items.length>50?'Mostrando os 50 mais recentes. O TXT tem todos.':'';
 }
 
-function clean(v){return (v||'').trim().replace(/\s+/g,'')}
+function clean(v,pad=true){
+  v=(v||'').trim().replace(/\s+/g,'');
+  v=v.replace(/^[A-Da-d](.*)[A-Da-d]$/,'$1');
+  if(pad&&/^\d{1,7}$/.test(v))v=v.padStart(8,'0');
+  return v;
+}
+function valid(v){return /^\d{8,}$/.test(v)}
 
 function add(){
-  const ex=clean($('ex').value), pat=$('usePat').checked?clean($('pat').value):'';
+  const ex=clean($('ex').value), pat=$('usePat').checked?clean($('pat').value,false):'';
   if(!ex){msg('Falta o número do exemplar.','err');$('ex').focus();return}
   if($('usePat').checked&&!pat){msg('Falta o número de patrimônio.','err');$('pat').focus();return}
-  const rep=items.some(it=>it.ex===ex);
+  if(!valid(ex)){$('ex').value='';msg('Leitura inválida ignorada ('+ex+'). Leia de novo.','err');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}return}
+  if(items.some(it=>it.ex===ex)){$('ex').value='';$('pat').value='';msg('Já estava na lista, não foi repetido: '+ex,'err');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}return}
   items.push({ex,pat,t:Date.now()});save();render();
   $('ex').value='';$('pat').value='';
-  msg(rep?'Adicionado, mas este exemplar já estava na lista: '+ex:'Adicionado: '+ex+(pat?' / '+pat:''),rep?'err':'ok');
-  if(navigator.vibrate)try{navigator.vibrate(rep?[80,60,80]:60)}catch(e){}
+  msg('Adicionado: '+ex+(pat?' / '+pat:''),'ok');
+  if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
   $('ex').focus();
 }
 
@@ -202,11 +209,14 @@ $('who').addEventListener('input',()=>{try{localStorage.setItem(KEY+'-who',$('wh
 let scanner=null,running=false,lastCode='',lastAt=0;
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1200;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.09)}catch(e){}}
 function onCode(raw){
-  const v=clean(raw);if(!v)return;
+  const fillPat=$('usePat').checked&&clean($('ex').value)&&!clean($('pat').value,false);
+  const v=clean(raw,!fillPat);if(!v)return;
+  if(!fillPat&&!valid(v))return;
+  if(!fillPat&&items.some(it=>it.ex===v)){if(v!==lastCode||Date.now()-lastAt>4000){lastCode=v;lastAt=Date.now();msg('Já estava na lista: '+v,'err')}return}
   const now=Date.now();
   if(v===lastCode&&now-lastAt<4000)return;
   lastCode=v;lastAt=now;
-  if($('usePat').checked&&clean($('ex').value)&&!clean($('pat').value)){
+  if(fillPat){
     if(v===clean($('ex').value))return;
     $('pat').value=v;
   }else{
