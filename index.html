@@ -297,8 +297,8 @@ render();
 
 (async()=>{
   try{
-    const dl=await window.claude?.use?.('downloads');
-    if(!dl)return;
+    let dl=window.claude?.use?await window.claude.use('downloads'):null;
+    if(!dl)dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}};
     $('dl').hidden=false;
     $('dl').addEventListener('click',async()=>{
       const t=text();if(!t){msg('A lista está vazia.','err');return}
