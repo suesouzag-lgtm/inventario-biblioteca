@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inventário do acervo</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Ferramenta de celular para inventário de biblioteca: lê o código de barras do exemplar e o número de patrimônio por foto da câmera ou digitação e monta uma lista em texto. A lista sai em TXT, um código por linha ou exemplar e patrimônio separados, pronta para copiar e importar no módulo de inventário do sistema da biblioteca. Visual verde-escuro, simples, com contador e lista dos itens lidos.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
 <style>
@@ -135,7 +139,7 @@ li button{min-height:40px;background:transparent;color:var(--coral);padding:0 10
 </div>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="html5-qrcode.min.js"></script>
 <div id="dec" hidden></div>
 <script>
 {
@@ -321,6 +325,9 @@ render();
   }catch(e){}
 })();
 }
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script>
 </body>
 </html>
