@@ -73,7 +73,7 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 </div>
 </div>
 <label class="chk"><input type="checkbox" id="usePat"> Registrar também o patrimônio (o 1º código lido vai para exemplar, o 2º para patrimônio)</label>
-<label class="chk"><input type="checkbox" id="padrao" checked> Aceitar só códigos da biblioteca (começam com 0800 e têm 8 dígitos)</label>
+<label class="chk"><input type="checkbox" id="padrao" checked> Aceitar só códigos da biblioteca (8 dígitos, começando com 0800, 1200 ou 0701)</label>
 <label class="chk"><input type="checkbox" id="auto" checked> Adicionar sozinho quando os campos estiverem completos</label>
 <button class="add" type="submit">Adicionar à lista</button>
 <div id="msg" role="status"></div>
@@ -180,7 +180,7 @@ function clean(v,pad=true){
   if(pad&&/^\d{1,7}$/.test(v))v=v.padStart(8,'0');
   return v;
 }
-function valid(v){return $('padrao').checked?/^0800\d{4}$/.test(v):/^\d{8,}$/.test(v)}
+function valid(v){return $('padrao').checked?/^(0800|1200|0701)\d{4}$/.test(v):/^\d{8,}$/.test(v)}
 
 function add(){
   const ex=clean($('ex').value), pat=$('usePat').checked?clean($('pat').value,false):'';
