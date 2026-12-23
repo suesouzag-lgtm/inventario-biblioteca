@@ -1,6 +1,6 @@
-const CACHE='inventario-v7';
+const CACHE='inventario-v8';
 const FILES=['./','index.html','html5-qrcode.min.js','manifest.json','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{
     // Página: tenta a internet primeiro (pega a versão nova) e usa a cópia guardada se estiver sem sinal
     e.respondWith(
       Promise.race([
-        fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put('index.html',cp))}return r}),
+        fetch(e.request.url,{cache:'no-cache'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put('index.html',cp))}return r}),
         new Promise((_,rej)=>setTimeout(()=>rej('lento'),4000))
       ]).catch(()=>caches.match('index.html',{ignoreSearch:true}).then(h=>h||caches.match('./')))
     );
