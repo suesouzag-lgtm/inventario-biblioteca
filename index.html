@@ -80,7 +80,7 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 <button class="add" type="submit">Adicionar à lista</button>
 <div id="msg" role="status"></div>
 <button type="button" id="aceitar" class="add" hidden>Aceitar este código</button>
-<p class="ver">Versão 8 (23/12/2026)</p>
+<p class="ver">Versão 9 (23/12/2026)</p>
 </form>
 <input type="file" id="shot" accept="image/*" capture="environment" hidden>
 </div>
@@ -182,7 +182,7 @@ function render(){
 function clean(v,pad=true){
   v=(v||'').trim().replace(/[\s.\-]+/g,'');
   v=v.replace(/^[A-Da-d](.*)[A-Da-d]$/,'$1');
-  if(pad&&/^\d{1,7}$/.test(v))v=v.padStart(8,'0');
+  if(pad&&/^\d{7}$/.test(v))v='0'+v;
   return v;
 }
 const DEF_SERIES='0800, 1200, 0701';
@@ -190,7 +190,7 @@ function series(){return $('series').value.split(/[^0-9]+/).filter(x=>x.length>=
 const isIsbn=v=>/^97[89]\d{10}$/.test(v);
 function valid(v){
   if(isIsbn(v))return false;
-  if(!$('padrao').checked)return /^\d{6,}$/.test(v);
+  if(!$('padrao').checked)return /^\d{8,}$/.test(v);
   return /^\d{8}$/.test(v)&&series().some(p=>v.startsWith(p));
 }
 let pending='';
@@ -243,11 +243,19 @@ $('who').addEventListener('input',()=>{try{localStorage.setItem(KEY+'-who',$('wh
 /* Leitura contínua pela câmera */
 let scanner=null,running=false,lastCode='',lastAt=0;
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1200;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.09)}catch(e){}}
-function onCode(raw){
+let candV='',candAt=0,candN=0;
+function onCode(raw,res){
+  /* só aceita quando a câmera lê o mesmo número 2 vezes seguidas (evita leitura pela metade) */
+  const r0=clean(raw,false),t0=Date.now();
+  if(r0===candV&&t0-candAt<1500){candN++}else{candV=r0;candN=1}
+  candAt=t0;
+  if(candN<2)return;
+  if(!/^\d+$/.test(clean(raw))&&!$('usePat').checked)return;
+  if(clean(raw).length<8&&!$('usePat').checked){msg('Leitura incompleta ('+r0+'). Aproxime a câmera e segure parado.','err');return}
   const fillPat=$('usePat').checked&&clean($('ex').value)&&!clean($('pat').value,false);
   const v=clean(raw,!fillPat);if(!v)return;
   if(!fillPat&&!valid(v)){
-    if(/^\d{6,}$/.test(v)&&!isIsbn(v)&&v!==pending&&(v!==lastCode||Date.now()-lastAt>4000)){lastCode=v;lastAt=Date.now();offer(v);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}
+    if(/^\d{8,}$/.test(v)&&!isIsbn(v)&&v!==pending&&(v!==lastCode||Date.now()-lastAt>4000)){lastCode=v;lastAt=Date.now();offer(v);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}
     return;
   }
   if(!fillPat&&items.some(it=>it.ex===v)){if(v!==lastCode||Date.now()-lastAt>4000){lastCode=v;lastAt=Date.now();msg('Já estava na lista: '+v,'err')}return}
