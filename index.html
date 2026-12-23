@@ -73,10 +73,14 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 </div>
 </div>
 <label class="chk"><input type="checkbox" id="usePat"> Registrar também o patrimônio (o 1º código lido vai para exemplar, o 2º para patrimônio)</label>
-<label class="chk"><input type="checkbox" id="padrao" checked> Aceitar só códigos da biblioteca (8 dígitos, começando com 0800, 1200 ou 0701)</label>
+<label class="chk"><input type="checkbox" id="padrao" checked> Aceitar só códigos da biblioteca (8 dígitos, começando com uma das séries abaixo)</label>
+<div class="f"><label for="series">Séries de tombo aceitas (início do número, separadas por vírgula)</label>
+<input id="series" inputmode="numeric" value="0800, 1200, 0701"></div>
 <label class="chk"><input type="checkbox" id="auto" checked> Adicionar sozinho quando os campos estiverem completos</label>
 <button class="add" type="submit">Adicionar à lista</button>
 <div id="msg" role="status"></div>
+<button type="button" id="aceitar" class="add" hidden>Aceitar este código</button>
+<p class="ver">Versão 7 (23/12/2026)</p>
 </form>
 <input type="file" id="shot" accept="image/*" capture="environment" hidden>
 </div>
@@ -84,6 +88,7 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 
 <style>
 .out{padding:24px 0}
+.ver{font-size:13px;opacity:.65;margin-top:10px}
 .out h2{font-size:24px;margin-bottom:12px}
 .opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .opts select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 10px;flex:1 1 240px}
@@ -175,18 +180,43 @@ function render(){
 }
 
 function clean(v,pad=true){
-  v=(v||'').trim().replace(/\s+/g,'');
+  v=(v||'').trim().replace(/[\s.\-]+/g,'');
   v=v.replace(/^[A-Da-d](.*)[A-Da-d]$/,'$1');
   if(pad&&/^\d{1,7}$/.test(v))v=v.padStart(8,'0');
   return v;
 }
-function valid(v){return $('padrao').checked?/^(0800|1200|0701)\d{4}$/.test(v):/^\d{8,}$/.test(v)}
+const DEF_SERIES='0800, 1200, 0701';
+function series(){return $('series').value.split(/[^0-9]+/).filter(x=>x.length>=2)}
+const isIsbn=v=>/^97[89]\d{10}$/.test(v);
+function valid(v){
+  if(isIsbn(v))return false;
+  if(!$('padrao').checked)return /^\d{6,}$/.test(v);
+  return /^\d{8}$/.test(v)&&series().some(p=>v.startsWith(p));
+}
+let pending='';
+function offer(v){
+  pending=v;
+  const b=$('aceitar');
+  b.textContent=/^\d{8}$/.test(v)?'Aceitar a série '+v.slice(0,4)+' e adicionar '+v:'Aceitar este código ('+v+')';
+  b.hidden=false;
+  msg('Código fora das séries aceitas: '+v+'. Se for etiqueta da biblioteca, toque no botão abaixo.','err');
+}
+function hideOffer(){pending='';$('aceitar').hidden=true}
+$('aceitar').addEventListener('click',()=>{
+  const v=pending;if(!v)return;
+  if(/^\d{8}$/.test(v)){const p=v.slice(0,4);if(!series().includes(p)){$('series').value=series().concat(p).join(', ');try{localStorage.setItem(KEY+'-series',$('series').value)}catch(e){}}}
+  else{$('padrao').checked=false}
+  hideOffer();$('ex').value=v;add();
+});
+$('series').addEventListener('change',()=>{if(!series().length)$('series').value=DEF_SERIES;try{localStorage.setItem(KEY+'-series',$('series').value)}catch(e){}});
+try{const sv=localStorage.getItem(KEY+'-series');if(sv)$('series').value=sv}catch(e){}
 
 function add(){
   const ex=clean($('ex').value), pat=$('usePat').checked?clean($('pat').value,false):'';
   if(!ex){msg('Falta o número do exemplar.','err');$('ex').focus();return}
   if($('usePat').checked&&!pat){msg('Falta o número de patrimônio.','err');$('pat').focus();return}
-  if(!valid(ex)){$('ex').value='';msg('Leitura inválida ignorada ('+ex+'). Leia de novo.','err');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}return}
+  if(!valid(ex)){$('ex').value='';if(isIsbn(ex)){msg('Esse é o código do ISBN (contracapa). Leia a etiqueta do tombo.','err')}else{offer(ex)}try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}return}
+  hideOffer();
   if(items.some(it=>it.ex===ex)){$('ex').value='';$('pat').value='';msg('Já estava na lista, não foi repetido: '+ex,'err');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}return}
   items.push({ex,pat,t:Date.now()});save();render();
   $('ex').value='';$('pat').value='';
@@ -216,7 +246,10 @@ function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)
 function onCode(raw){
   const fillPat=$('usePat').checked&&clean($('ex').value)&&!clean($('pat').value,false);
   const v=clean(raw,!fillPat);if(!v)return;
-  if(!fillPat&&!valid(v))return;
+  if(!fillPat&&!valid(v)){
+    if(/^\d{6,}$/.test(v)&&!isIsbn(v)&&v!==pending&&(v!==lastCode||Date.now()-lastAt>4000)){lastCode=v;lastAt=Date.now();offer(v);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}
+    return;
+  }
   if(!fillPat&&items.some(it=>it.ex===v)){if(v!==lastCode||Date.now()-lastAt>4000){lastCode=v;lastAt=Date.now();msg('Já estava na lista: '+v,'err')}return}
   const now=Date.now();
   if(v===lastCode&&now-lastAt<4000)return;
@@ -234,7 +267,7 @@ function onCode(raw){
 async function startCam(){
   if(!window.Html5Qrcode){$('camInfo').textContent='O leitor ainda está carregando. Tente de novo em alguns segundos.';return}
   const F=Html5QrcodeSupportedFormats;
-  scanner=scanner||new Html5Qrcode('reader',{formatsToSupport:[F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.EAN_13,F.EAN_8,F.ITF,F.UPC_A,F.UPC_E],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  scanner=scanner||new Html5Qrcode('reader',{formatsToSupport:[F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.EAN_13,F.EAN_8,F.ITF,F.UPC_A,F.UPC_E,F.QR_CODE,F.DATA_MATRIX,F.PDF_417,F.AZTEC],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
   try{
     await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(Math.min(h*.45,160))})},onCode,()=>{});
     running=true;$('camBtn').textContent='Desligar câmera';
@@ -249,7 +282,7 @@ $('camBtn').addEventListener('click',()=>running?stopCam():startCam());
 
 document.querySelectorAll('.cam').forEach(b=>b.addEventListener('click',()=>{target=b.dataset.t;$('shot').value='';$('shot').click()}));
 
-const FMTS=['code_128','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','upc_e','qr_code'];
+const FMTS=['code_128','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','upc_e','qr_code','data_matrix','pdf417','aztec'];
 async function nativeDecode(blob){
   if(!('BarcodeDetector' in window))return null;
   try{
@@ -277,7 +310,7 @@ async function libDecode(file){
   if(!window.Html5Qrcode)return null;
   try{
     const F=Html5QrcodeSupportedFormats;
-    const h=new Html5Qrcode('dec',{formatsToSupport:[F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.EAN_13,F.EAN_8,F.ITF,F.UPC_A,F.UPC_E,F.QR_CODE],verbose:false});
+    const h=new Html5Qrcode('dec',{formatsToSupport:[F.CODE_128,F.CODE_39,F.CODE_93,F.CODABAR,F.EAN_13,F.EAN_8,F.ITF,F.UPC_A,F.UPC_E,F.QR_CODE,F.DATA_MATRIX,F.PDF_417,F.AZTEC],verbose:false});
     const r=await h.scanFile(file,false);try{h.clear()}catch(e){}
     return r;
   }catch(e){return null}
