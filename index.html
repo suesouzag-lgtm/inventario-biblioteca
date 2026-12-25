@@ -99,7 +99,7 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 <button class="add" type="submit">Adicionar à lista</button>
 <div id="msg" role="status"></div>
 <button type="button" id="aceitar" class="add" hidden>Aceitar este código</button>
-<p class="ver">Versão 11 (25/12/2026) - todos os campi</p>
+<p class="ver">Versão 12 (25/12/2026) - todos os campi</p>
 </form>
 <input type="file" id="shot" accept="image/*" capture="environment" hidden>
 </div>
@@ -195,9 +195,9 @@ function lineFor(it,f){
   return it.ex+'\t'+(it.pat||'');
 }
 function text(){const f=$('fmt').value;return items.filter(it=>!it.outro).map(it=>lineFor(it,f)).filter(l=>l!=='').join('\r\n')}
-const CAMPI={'01':'Arinos','02':'Januária','03':'Almenara','04':'Pirapora','05':'Araçuaí','06':'Montes Claros','07':'Salinas','10':'Diamantina','11':'Porteirinha','12':'Teófilo Otoni'};
+const CAMPI={'01':'Arinos','02':'Januária','03':'Almenara','04':'Pirapora','05':'Araçuaí','06':'Montes Claros','07':'Salinas','09':'Quilombo (Minas Novas)','10':'Diamantina','11':'Porteirinha','12':'Teófilo Otoni'};
 const NOMES={janauba:'Janaúba',quilombo:'Quilombo (Minas Novas)'};
-const SERIES_PADRAO={'12':'12, 0800, 0701','07':'07'};
+const SERIES_PADRAO={'12':'12, 0800, 0701','07':'07','janauba':'1200','quilombo':'09'};
 const campus=()=>$('campus').value;
 const campusNome=()=>CAMPI[campus()]||NOMES[campus()]||'Outro campus';
 function outroCampus(v){if(!/^\d{8}$/.test(v))return null;const p=v.slice(0,2);if(campus()!=='outro'&&p===campus())return null;if(series().some(s=>v.startsWith(s)))return null;return CAMPI[p]||null}
