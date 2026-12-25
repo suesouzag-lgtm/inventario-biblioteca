@@ -99,7 +99,7 @@ header p{margin:6px 0 0;color:var(--lime);font-size:15px}
 <button class="add" type="submit">Adicionar à lista</button>
 <div id="msg" role="status"></div>
 <button type="button" id="aceitar" class="add" hidden>Aceitar este código</button>
-<p class="ver">Versão 13 (25/12/2026) - todos os campi</p>
+<p class="ver">Versão 14 (25/12/2026) - todos os campi</p>
 </form>
 <input type="file" id="shot" accept="image/*" capture="environment" hidden>
 </div>
@@ -159,7 +159,7 @@ li button{min-height:40px;background:transparent;color:var(--coral);padding:0 10
 <section class="list" id="outrosSec" hidden>
 <div class="wrap">
 <h2>Exemplares de outros campi (<span id="nOutros">0</span>)</h2>
-<p class="hint">Lidos nas estantes, mas o tombo é de outro campus. Não entram no arquivo do Sophia. Separe esses livros para devolver ao campus de origem.</p>
+<p class="hint">Lidos nas estantes, mas o tombo tem a série antiga de outro campus. Não entram no arquivo do Sophia. Confira no Sophia: se o livro foi transferido para o seu campus, toque em "É deste campus" para incluir no arquivo; se não, separe para devolver.</p>
 <textarea id="txtOutros" readonly aria-label="Lista de exemplares de outros campi" style="height:120px"></textarea>
 <div class="btns"><button class="sec" id="copyOutros" type="button">Copiar lista de outros campi</button></div>
 <ol id="olOutros" style="margin-top:12px"></ol>
@@ -198,17 +198,20 @@ function text(){const f=$('fmt').value;return items.filter(it=>!it.outro).map(it
 /* Tombos antigos (Gnuteca): os 2 primeiros dígitos indicam o campus. Tombos novos do Sophia começam com 12 em todos os campi (continuam a sequência de Janaúba), então o 12 é aceito em qualquer campus. */
 const CAMPI={'01':'Arinos','02':'Januária','03':'Almenara','04':'Pirapora','05':'Araçuaí','06':'Montes Claros','07':'Salinas','08':'Teófilo Otoni','09':'Quilombo (Minas Novas)','10':'Diamantina','11':'Porteirinha'};
 const NOMES={janauba:'Janaúba'};
-const SERIES_PADRAO={'janauba':'12'};
+const SERIES_PADRAO={'janauba':'12','11':'11, 0110, 12'};
 const campus=()=>$('campus').value;
 const campusNome=()=>CAMPI[campus()]||NOMES[campus()]||'Outro campus';
-function outroCampus(v){if(!/^\d{8}$/.test(v))return null;const p=v.slice(0,2);if(campus()!=='outro'&&p===campus())return null;if(series().some(s=>v.startsWith(s)))return null;return CAMPI[p]||null}
+/* Faixas conferidas no Sophia em 25/12/2026: Janaúba antigo vai até 12001923 (mar/2026); a sequência nova do Sophia (todos os campi) começa em 12001979 (ago/2026). Porteirinha tem tombos antigos 0110xxxx. */
+const JANAUBA_MAX=12001923,SOPHIA_MIN=12001979;
+function campusDoTombo(v){if(!/^\d{8}$/.test(v))return null;if(v.startsWith('0110'))return 'Porteirinha';const p=v.slice(0,2);if(p==='12'){const n=+v;if(n<=JANAUBA_MAX)return 'Janaúba';return null}return CAMPI[p]||null}
+function outroCampus(v){if(campus()==='outro')return null;const c=campusDoTombo(v);if(!c||c===campusNome())return null;return c}
 
 function render(){
   const mine=items.filter(it=>!it.outro),outros=items.filter(it=>it.outro);
   $('n').textContent=mine.length;
   $('outrosSec').hidden=!outros.length;$('nOutros').textContent=outros.length;
   $('txtOutros').value=outros.map(it=>it.ex+' - '+it.outro).join('\r\n');
-  $('olOutros').innerHTML=outros.slice(-50).reverse().map(it=>'<li><span class="c">'+esc(it.ex)+'<small>Campus '+esc(it.outro)+'</small></span><button type="button" data-del="'+items.indexOf(it)+'" aria-label="Remover '+esc(it.ex)+'">Remover</button></li>').join('');
+  $('olOutros').innerHTML=outros.slice(-50).reverse().map(it=>'<li><span class="c">'+esc(it.ex)+'<small>Série do Campus '+esc(it.outro)+'</small></span><button type="button" data-meu="'+items.indexOf(it)+'" aria-label="Incluir '+esc(it.ex)+' como deste campus">É deste campus</button><button type="button" data-del="'+items.indexOf(it)+'" aria-label="Remover '+esc(it.ex)+'">Remover</button></li>').join('');
   $('txt').value=text();
   const exs={};items.forEach(it=>exs[it.ex]=(exs[it.ex]||0)+1);
   const last=items.map((it,i)=>[it,i]).filter(x=>!x[0].outro).slice(-50).reverse();
@@ -403,7 +406,7 @@ $('copy').addEventListener('click',async()=>{
   catch(e){$('txt').focus();$('txt').select();msg('Selecionei o texto. Use Copiar no menu do celular.','')}
 });
 $('undo').addEventListener('click',()=>{const it=items.pop();if(it){save();render();msg('Removido: '+it.ex,'')}});
-$('olOutros').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const it=items.splice(+b.dataset.del,1)[0];save();render();if(it)msg('Removido: '+it.ex,'')});
+$('olOutros').addEventListener('click',e=>{const m=e.target.closest('[data-meu]');if(m){const it=items[+m.dataset.meu];if(it){delete it.outro;save();render();msg('Incluído no arquivo do Sophia: '+it.ex,'ok')}return}const b=e.target.closest('[data-del]');if(!b)return;const it=items.splice(+b.dataset.del,1)[0];save();render();if(it)msg('Removido: '+it.ex,'')});
 $('ol').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const it=items.splice(+b.dataset.del,1)[0];save();render();if(it)msg('Removido: '+it.ex,'')});
 $('clear').addEventListener('click',()=>{if(!items.length)return;$('nc').textContent=items.length;$('confirm').hidden=false});
 $('no').addEventListener('click',()=>{$('confirm').hidden=true});
